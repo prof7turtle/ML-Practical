@@ -1,0 +1,324 @@
+ADBMS
+
+[1]
+// ===============================
+// 1️⃣  USE OR CREATE DATABASE
+// ===============================
+
+// "use" command switches to an existing database or creates it if it doesn't exist.
+use collegeDB
+
+
+// ===============================
+// 2️⃣  CREATE COLLECTION with VALIDATION
+// ===============================
+
+// Creates a collection named "students".
+// The validator ensures that documents inserted must follow the given structure.
+// If a document violates the schema (e.g., missing fields or wrong data type), insertion will fail.
+db.createCollection("students", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["roll_no", "name", "age", "branch"],  // mandatory fields
+      properties: {
+        roll_no: { bsonType: "int" },                  // roll_no must be integer
+        name:    { bsonType: "string" },               // name must be string
+        age:     { bsonType: "int", minimum: 16, maximum: 100 },  // integer age, 16–100
+        branch:  { bsonType: "string" },               // branch must be string
+        marks:   { bsonType: ["array"], items: { bsonType: "int" } },  // array of integers
+        city:    { bsonType: ["string", "null"] }      // city can be string or null
+      }
+    }
+  }
+})
+
+
+// ===============================
+// 3️⃣  INSERTING DOCUMENTS
+// ===============================
+
+// Inserts a single document (record) into the "students" collection.
+db.students.insertOne({
+  roll_no: 1,
+  name: "Aarav",
+  age: 21,
+  branch: "IT",
+  marks: [78, 82, 89],
+  city: "Pune"
+})
+
+
+// Inserts multiple student records at once (batch insert).
+db.students.insertMany([
+  { roll_no: 2, name: "Riya", age: 22, branch: "Computer", marks: [91, 85, 79], city: "Mumbai" },
+  { roll_no: 3, name: "Amit", age: 20, branch: "Mechanical", marks: [65, 70, 68], city: "Nashik" },
+  { roll_no: 4, name: "Sneha", age: 21, branch: "IT", marks: [88, 92, 90], city: "Pune" },
+  { roll_no: 5, name: "Karan", age: 23, branch: "ENTC", marks: [72, 69, 75], city: "Nagpur" }
+])
+
+
+// Demonstrate insert validation — this will fail because 'age' is a string (should be int).
+try {
+  db.students.insertOne({ roll_no: 6, name: "Invalid", age: "twenty", branch: "IT" })
+} catch (e) {
+  print("Validation failed (as expected):", e.message)
+}
+
+
+// ===============================
+// 4️⃣  REMOVING DOCUMENTS
+// ===============================
+
+// Deletes a single student whose roll number is 5.
+db.students.deleteOne({ roll_no: 5 })
+
+// Deletes multiple documents (example: all ENTC branch students).
+db.students.deleteMany({ branch: "ENTC" })
+
+
+// ===============================
+// 5️⃣  UPDATING DOCUMENTS
+// ===============================
+
+// (A) Document replacement – replaces the entire document where roll_no = 3.
+db.students.replaceOne(
+  { roll_no: 3 },  // filter
+  {                // completely new document
+    roll_no: 3,
+    name: "Amit",
+    age: 21,
+    branch: "Mechanical",
+    marks: [75, 80, 78],
+    city: "Nashik"
+  }
+)
+
+
+// (B) Update using modifiers ($set, $inc)
+// $set modifies/adds fields; $inc increments numeric values.
+db.students.updateOne(
+  { roll_no: 2 },                      // condition: Riya
+  { $set: { city: "Pune" }, $inc: { age: 1 } }  // change city & increase age by 1
+)
+
+
+// (C) Upsert – updates if found; inserts if not found.
+db.students.updateOne(
+  { roll_no: 10 },                              // filter
+  { $set: { name: "Neha", age: 20, branch: "IT" } },  // data to update or insert
+  { upsert: true }                               // create document if it doesn't exist
+)
+
+
+// (D) Update multiple documents at once (updateMany).
+// All IT students will have their age increased by 1.
+db.students.updateMany(
+  { branch: "IT" },
+  { $inc: { age: 1 } }
+)
+
+
+// (E) Return updated document – find a student, update, and return the new version.
+db.students.findOneAndUpdate(
+  { roll_no: 1 },
+  { $set: { city: "Mumbai" } },
+  { returnDocument: "after" }   // return the updated document (after modification)
+)
+
+
+// ===============================
+// 6️⃣  EXECUTE QUERIES (10+)
+// ===============================
+
+// 1️⃣ Find all IT branch students.
+db.students.find({ branch: "IT" })
+
+// 2️⃣ Find one student by roll number.
+db.students.findOne({ roll_no: 2 })
+
+// 3️⃣ Find students with age greater than 21.
+db.students.find({ age: { $gt: 21 } })
+
+// 4️⃣ Find students who are in IT branch OR live in Mumbai.
+db.students.find({ $or: [{ branch: "IT" }, { city: "Mumbai" }] })
+
+// 5️⃣ Find students not older than 22 (i.e., age ≤ 22).
+db.students.find({ age: { $not: { $gt: 22 } } })
+
+// 6️⃣ Find IT students with age less than or equal to 22 (using $and).
+db.students.find({ $and: [{ branch: "IT" }, { age: { $lte: 22 } }] })
+
+// 7️⃣ Find students whose names start with 'A' (using Regular Expression).
+db.students.find({ name: { $regex: /^A/i } })
+
+// 8️⃣ Find students who have any marks greater than 85 (array query using $elemMatch).
+db.students.find({ marks: { $elemMatch: { $gt: 85 } } })
+
+// 9️⃣ Find students using a JavaScript condition ($where).
+// This checks documents where age > 21 and branch is "IT".
+db.students.find({
+  $where: function() { return this.age > 21 && this.branch == "IT" }
+})
+
+// 🔟 Sort students by age in descending order.
+db.students.find().sort({ age: -1 })
+
+// 11️⃣ Limit results to only 3 students.
+db.students.find().limit(3)
+
+// 12️⃣ Skip the first 2 students and show next 2.
+db.students.find().skip(2).limit(2)
+
+// 13️⃣ Show only specific fields (name & branch), sort by branch alphabetically.
+db.students.find({}, { name: 1, branch: 1, _id: 0 }).sort({ branch: 1 })
+
+
+
+[2]
+// ===============================
+// Practical 2 — Aggregation, Map-Reduce, Indexing
+// ===============================
+
+// 1) Switch to (or create) the database named "collegeDB".
+// If the DB doesn't exist it will be created when you first write data.
+use collegeDB
+
+
+// 2) Create a collection named "results".
+// If it already exists this will error; it's safe to skip if collection exists.
+db.createCollection("results")
+
+
+// 3) Insert multiple documents at once (batch insert).
+// Each document records a student's name, the subject, and marks in that subject.
+db.results.insertMany([
+  { name: "Aarav", subject: "Math", marks: 80 },
+  { name: "Aarav", subject: "Science", marks: 85 },
+  { name: "Riya",  subject: "Math", marks: 92 },
+  { name: "Riya",  subject: "Science", marks: 88 },
+  { name: "Amit",  subject: "Math", marks: 75 },
+  { name: "Amit",  subject: "Science", marks: 82 },
+  { name: "Sneha", subject: "Math", marks: 90 },
+  { name: "Sneha", subject: "Science", marks: 95 }
+])
+
+
+// ===============================
+// AGGREGATION FRAMEWORK EXAMPLES
+// ===============================
+
+// Example A: Find average marks of each student.
+// Pipeline steps:
+//  1) $group groups documents by the student's name (_id = "$name")
+//  2) $avg computes the average of the 'marks' field for that group
+db.results.aggregate([
+  { $group: { _id: "$name", avgMarks: { $avg: "$marks" } } }
+])
+// Output: documents like { _id: "Riya", avgMarks: 90 } etc.
+
+
+// Example B: Find total marks of each student and sort in descending order.
+// Pipeline steps:
+//  1) $group sums marks per student using $sum
+//  2) $sort sorts documents by totalMarks descending (-1)
+db.results.aggregate([
+  { $group: { _id: "$name", totalMarks: { $sum: "$marks" } } },
+  { $sort: { totalMarks: -1 } }
+])
+// Output: students sorted by total marks (highest first)
+
+
+// Example C: Find individual scores above 85 and project only specific fields.
+// Pipeline steps:
+//  1) $match filters documents with marks > 85
+//  2) $project selects/omits fields to show (here omit _id)
+db.results.aggregate([
+  { $match: { marks: { $gt: 85 } } },
+  { $project: { _id: 0, name: 1, subject: 1, marks: 1 } }
+])
+// Output: each matching document (e.g., Riya Math 92)
+
+
+// Example D: More useful aggregation — average marks per student with formatted output.
+// We $group by name and compute avg, then $project nicer field names.
+db.results.aggregate([
+  { $group: { _id: "$name", avgMarks: { $avg: "$marks" }, countSubjects: { $sum: 1 } } },
+  { $project: { name: "$_id", avgMarks: 1, countSubjects: 1, _id: 0 } }
+])
+// Output: { name: "Aarav", avgMarks: 82.5, countSubjects: 2 } etc.
+
+
+// ===============================
+// MAP-REDUCE EXAMPLE
+// ===============================
+
+// Map function: emit (key,value) pairs where key is student name and value is marks.
+var mapFunction = function() {
+  // 'this' is each document in results; emit name => marks
+  emit(this.name, this.marks);
+};
+
+// Reduce function: receives a key and an array of values for that key; sum them.
+// Array.sum is a MongoDB helper to sum numeric arrays.
+var reduceFunction = function(key, values) {
+  return Array.sum(values);
+};
+
+// Run mapReduce on the 'results' collection and store output in a new collection "total_marks".
+// The out option writes results to a collection you can query later.
+db.results.mapReduce(
+  mapFunction,
+  reduceFunction,
+  { out: "total_marks" }
+)
+
+// View the map-reduce results in the generated collection.
+// Map-reduce output documents look like: { _id: "Aarav", value: 165 }
+db.total_marks.find()
+
+
+// NOTE: Aggregation framework is usually preferred over map-reduce
+// because it is faster and more flexible. MapReduce is shown here because
+// the practical asked for it explicitly.
+
+
+// ===============================
+// INDEXING: create, view, drop, and explain()
+// ===============================
+
+// Create a simple single-field ascending index on 'name'.
+// This speeds up queries that filter by name (e.g., db.results.find({name:"Riya"})).
+db.results.createIndex({ name: 1 })
+
+// Create a compound index on { name: 1, subject: 1 }.
+// Useful for queries that filter by both name and subject (and optionally sort by subject).
+db.results.createIndex({ name: 1, subject: 1 })
+
+// View all indexes on the collection.
+// Returns an array of index specifications (including the default _id_ index).
+db.results.getIndexes()
+
+// Drop the single-field index on 'name'.
+// Note: dropIndex accepts either the index key spec ({ name: 1 }) or the index name string.
+// If you get an error, use the index name from getIndexes() instead.
+db.results.dropIndex({ name: 1 })
+
+
+// ===============================
+// EXPLAIN — check performance before and after indexing
+// ===============================
+
+// Check performance BEFORE creating the index (if index was dropped above).
+// .explain("executionStats") returns detailed execution info including docs examined.
+db.results.find({ name: "Riya" }).explain("executionStats")
+
+// Recreate the index on name to compare performance after indexing.
+db.results.createIndex({ name: 1 })
+
+// Check performance AFTER creating the index.
+// Compare "executionStats.totalDocsExamined" and "executionStats.executionTimeMillis" with the previous output.
+// An indexed query should examine far fewer documents and usually run faster.
+db.results.find({ name: "Riya" }).explain("executionStats")
+
+============================================================================================
